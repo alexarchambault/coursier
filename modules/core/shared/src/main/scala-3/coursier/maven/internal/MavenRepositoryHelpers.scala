@@ -10,6 +10,8 @@ trait MavenRepositoryHelpers { self: MavenRepository =>
     copy(root = root)
   def withVersionsCheckHasModule(versionsCheckHasModule: Boolean): MavenRepository =
     copy(versionsCheckHasModule = versionsCheckHasModule)
+  def withHasReleases(hasReleases: Option[Boolean]): MavenRepository =
+    copy(hasReleases = hasReleases)
 
   def withCheckModule(checkModule: Boolean): MavenRepository =
     copy(checkModule = checkModule)

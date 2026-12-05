@@ -40,10 +40,12 @@ import dataclass.data
   def matches(repo: Repository): Option[Repository] =
     repo match {
       case m: MavenRepositoryLike if matchesRoot(m.root) =>
+        // the mirror can stand for several repositories, having releases or snapshots
         Some(
           m.withRoot(to0)
             .withAuthentication(authentication)
             .withVersionsCheckHasModule(false)
+            .withHasReleases(None)
         )
       case _ =>
         None

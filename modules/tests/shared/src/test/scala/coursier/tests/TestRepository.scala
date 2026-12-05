@@ -4,8 +4,10 @@ import coursier.core._
 import coursier.util.{EitherT, Monad}
 import coursier.version.{Version => Version0, VersionConstraint => VersionConstraint0}
 
-final case class TestRepository(projects: Map[(Module, VersionConstraint0), Project])
-    extends Repository with Repository.VersionApi {
+final case class TestRepository(
+  projects: Map[(Module, VersionConstraint0), Project],
+  override val hasReleases: Option[Boolean] = None
+) extends Repository with Repository.VersionApi {
 
   private lazy val versionsByModule: Map[Module, List[Version0]] =
     projects

@@ -78,6 +78,12 @@ trait CoreJvmBase extends Core with CsCrossJvmModule with Shading with CsMima {
         "coursier.core.Overrides.mayContainGlobal"
       ),
 
+      // new abstract method on MavenRepositoryLike, implemented by MavenRepository and
+      // SbtMavenRepository, which users aren't expected to extend
+      ProblemFilter.exclude[ReversedMissingMethodProblem](
+        "coursier.maven.MavenRepositoryLike.withHasReleases"
+      ),
+
       // HashMapBuilder and its extension methods were private[coursier]
       ProblemFilter.exclude[MissingClassProblem]("coursier.util.HashMapBuilder$"),
       ProblemFilter.exclude[MissingClassProblem](

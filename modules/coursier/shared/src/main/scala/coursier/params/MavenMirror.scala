@@ -28,8 +28,14 @@ import dataclass.data
       case m: MavenRepositoryLike =>
         val url     = m.root
         val matches = matchesAll || from0.contains(url)
+        // the mirror can stand for several repositories, having releases or snapshots
         if (matches)
-          Some(m.withRoot(to0).withAuthentication(None).withVersionsCheckHasModule(false))
+          Some(
+            m.withRoot(to0)
+              .withAuthentication(None)
+              .withVersionsCheckHasModule(false)
+              .withHasReleases(None)
+          )
         else
           None
       case _ =>

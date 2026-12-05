@@ -36,7 +36,9 @@ import dataclass.{data, since}
   dropInfoAttributes: Boolean = false,
   authentication: Option[Authentication] = None,
   @since
-  override val versionsCheckHasModule: Boolean = true
+  override val versionsCheckHasModule: Boolean = true,
+  @since
+  override val hasReleases: Option[Boolean] = None
 ) extends Repository with Repository.VersionApi {
 
   def withMetadataPattern(metadataPattern: Pattern): IvyRepository =

@@ -17,6 +17,7 @@ trait MavenRepositoryLike extends Repository {
   def withRoot(root: String): MavenRepositoryLike
   def withAuthentication(authentication: Option[Authentication]): MavenRepositoryLike
   def withVersionsCheckHasModule(versionsCheckHasModule: Boolean): MavenRepositoryLike
+  def withHasReleases(hasReleases: Option[Boolean]): MavenRepositoryLike
 
   // Methods below are mainly used by MavenComplete
 

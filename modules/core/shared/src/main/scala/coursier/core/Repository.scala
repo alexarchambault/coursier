@@ -16,6 +16,15 @@ trait Repository extends Serializable with ArtifactSource {
   def repr: String =
     toString
 
+  /** Which kind of versions this repository has
+    *
+    * `Some(true)` if it only has releases, `Some(false)` if it only has snapshots, `None` if it can
+    * have both. Resolution doesn't look for snapshot versions in repositories only having releases,
+    * nor for release versions in repositories only having snapshots.
+    */
+  def hasReleases: Option[Boolean] =
+    None
+
   def find0[F[_]](
     module: Module,
     version: Version0,

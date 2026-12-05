@@ -30,6 +30,22 @@ object MavenRepository {
       versionsCheckHasModule = true,
       checkModule = false
     )
+
+  // compatibility with the case class apply prior to the addition of hasReleases
+  def apply(
+    root: String,
+    authentication: Option[Authentication],
+    changing: Option[Boolean],
+    versionsCheckHasModule: Boolean,
+    checkModule: Boolean
+  ): MavenRepository =
+    new MavenRepository(
+      root,
+      authentication,
+      changing,
+      versionsCheckHasModule,
+      checkModule
+    )
 }
 
 @data(
@@ -45,7 +61,9 @@ object MavenRepository {
   @since
   override val versionsCheckHasModule: Boolean = true,
   @since
-  override val checkModule: Boolean = false
+  override val checkModule: Boolean = false,
+  @since
+  override val hasReleases: Option[Boolean] = None
 ) extends MavenRepositoryLike.WithModuleSupport with Repository.VersionApi
     with MavenRepositoryHelpers {
 

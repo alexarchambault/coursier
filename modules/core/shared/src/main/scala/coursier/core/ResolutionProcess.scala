@@ -354,10 +354,15 @@ object ResolutionProcess {
                 case (acc, repo) =>
                   acc.flatMap {
                     case Left(errors) =>
-                      repo
-                        .findFromVersionConstraint(module, version, fetch)
-                        .run
-                        .map(_.left.map(error => error +: errors))
+                      cannotHave(repo, version) match {
+                        case Some(error) =>
+                          F.point(Left(error +: errors))
+                        case None =>
+                          repo
+                            .findFromVersionConstraint(module, version, fetch)
+                            .run
+                            .map(_.left.map(error => error +: errors))
+                      }
                     case res @ Right(_) =>
                       F.point(res)
                   }
@@ -366,6 +371,30 @@ object ResolutionProcess {
           }
 
         fetchs.foldLeft(get(fetch))(_ orElse get(_))
+    }
+
+  /** Checks whether `repository` can have versions matching `version`, as per its
+    * [[Repository.hasReleases]]
+    *
+    * @return
+    *   an error message if it can't, `None` if it can
+    */
+  private def cannotHave(
+    repository: Repository,
+    version: VersionConstraint0
+  ): Option[String] =
+    repository.hasReleases.flatMap { hasReleases =>
+      val versionIsSnapshotOpt = version.latest match {
+        case Some(Latest0.Release | Latest0.Stable) => Some(false)
+        case Some(Latest0.Integration)              => None
+        case None => version.preferred.map(coursier.maven.MavenRepositoryInternal.isSnapshot)
+      }
+      versionIsSnapshotOpt.filter(_ == hasReleases).map { isSnapshot =>
+        val (repoHas, versionKind) =
+          if (isSnapshot) ("releases", "snapshot") else ("snapshots", "release")
+        s"${repository.repr} only has $repoHas, " +
+          s"not looking for $versionKind version ${version.asString} there"
+      }
     }
 
   def fetchOne[F[_]](

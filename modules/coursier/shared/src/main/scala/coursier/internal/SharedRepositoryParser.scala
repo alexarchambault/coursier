@@ -63,7 +63,11 @@ object SharedRepositoryParser {
       Right(Repositories.centralGcsAsia)
     else if (s.startsWith("apache:"))
       Right(Repositories.apache(s.stripPrefix("apache:")))
-    else
-      Right(MavenRepository(s))
+    else {
+      val repo = MavenRepository(s)
+      // so that Maven Central gets the settings of Repositories.central (hasReleases, …)
+      if (repo.root == Repositories.central.root) Right(Repositories.central)
+      else Right(repo)
+    }
 
 }

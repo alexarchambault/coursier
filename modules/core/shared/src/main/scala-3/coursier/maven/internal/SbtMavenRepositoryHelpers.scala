@@ -10,6 +10,8 @@ trait SbtMavenRepositoryHelpers { self: SbtMavenRepository =>
     copy(root = root)
   def withVersionsCheckHasModule(versionsCheckHasModule: Boolean): SbtMavenRepository =
     copy(versionsCheckHasModule = versionsCheckHasModule)
+  def withHasReleases(hasReleases: Option[Boolean]): SbtMavenRepository =
+    copy(hasReleases = hasReleases)
   def withCheckModule(checkModule: Boolean): SbtMavenRepository =
     copy(checkModule = checkModule)
 }

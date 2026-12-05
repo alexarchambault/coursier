@@ -47,12 +47,13 @@ object SbtMavenRepository {
     )
 
   def apply(repo: MavenRepository): SbtMavenRepository =
-    SbtMavenRepository(
+    new SbtMavenRepository(
       root = actualRoot(repo.root),
       authentication = repo.authentication,
       changing = repo.changing,
       versionsCheckHasModule = repo.versionsCheckHasModule,
-      checkModule = repo.checkModule
+      checkModule = repo.checkModule,
+      hasReleases = repo.hasReleases
     )
 
   def apply(
@@ -176,7 +177,9 @@ object SbtMavenRepository {
   val changing: Option[Boolean] = None,
   override val versionsCheckHasModule: Boolean = true,
   @since
-  checkModule: Boolean = false
+  checkModule: Boolean = false,
+  @since
+  override val hasReleases: Option[Boolean] = None
 ) extends MavenRepositoryLike.WithModuleSupport with Repository.VersionApi
     with SbtMavenRepositoryHelpers { self =>
 
