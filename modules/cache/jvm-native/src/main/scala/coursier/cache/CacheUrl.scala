@@ -1,6 +1,6 @@
 package coursier.cache
 
-import java.io.InputStream
+import java.io.{IOException, InputStream}
 import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.util.Base64
@@ -436,7 +436,7 @@ object CacheUrl extends PlatformCacheUrl {
                 closeConn(conn)
 
                 if (maxRedirectionsOpt.exists(_ <= redirectionCount))
-                  throw new Exception(
+                  throw new IOException(
                     s"Too many redirections for $initialUrl (more than $redirectionCount redirections)"
                   )
                 else {
@@ -499,7 +499,7 @@ object CacheUrl extends PlatformCacheUrl {
                       )
 
                     if (maxRedirectionsOpt.exists(_ <= redirectionCount))
-                      throw new Exception(
+                      throw new IOException(
                         s"Too many redirections for $initialUrl (more than $redirectionCount redirections)"
                       )
                     else
