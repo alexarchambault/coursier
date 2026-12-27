@@ -111,6 +111,33 @@ object ArchiveCacheSymbolicLinkTests extends TestSuite {
           }
         }
 
+        test("destination going through a symbolic link") {
+          withTmpDir { dir =>
+            os.makeDir.all(dir / "a")
+            os.makeDir.all(dir / "b" / "inner")
+            os.symlink(dir / "a" / "link", dir / "b" / "inner")
+            def extract(entries: (String, Either[String, String])*): Unit = {
+              writeTar(dir / "archive.tar", entries)
+              // that's b/out
+              val dest = new java.io.File((dir / "a").toIO, "link/../out")
+              UnArchiver.default()
+                .extract(ArchiveType.Tar, (dir / "archive.tar").toIO, dest, overwrite = false)
+            }
+            extract(
+              "sub/file" -> Left("content"),
+              "s"        -> Right("sub/file"),
+              "sub/up"   -> Right("..")
+            )
+            assert(os.read(dir / "b" / "out" / "s") == "content")
+            assert(!os.exists(dir / "a" / "out"))
+            // links extracted earlier are taken into account
+            Try(extract("s2" -> Right("sub/up/.."))) match {
+              case Failure(_: ArchiverException) =>
+              case other => throw new Exception(s"Expected extraction to fail, got $other")
+            }
+          }
+        }
+
         test("absolute link rejected") {
           withSetup { setup =>
             writeTar(setup.archive, Seq("s" -> Right(setup.victim.toString)))
@@ -165,6 +192,18 @@ object ArchiveCacheSymbolicLinkTests extends TestSuite {
               "p/q/d"  -> Right("../../z"),
               // valid if created under p/q, but not at the top-level
               "p/q/d/../s" -> Right("../../victim")
+            )
+          )
+        }
+
+        // plexus-archiver creates `a/link/../s` as `a/s` if `a/link` is dangling, not as `x/y/s`
+        test("relative link outside archive under dangling link rejected") {
+          checkRejectedOrSafe(
+            Seq(
+              "a/file" -> Left("content"),
+              "a/link" -> Right("../x/y/z"),
+              // valid if created under x/y, but not under a
+              "a/link/../s" -> Right("../..")
             )
           )
         }

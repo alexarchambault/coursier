@@ -6,6 +6,7 @@ import java.nio.file.{Files, Path, Paths}
 
 import scala.collection.mutable
 import scala.jdk.CollectionConverters._
+import scala.util.Properties
 
 /** Checks that symbolic links extracted under `root` don't point outside of it
   *
@@ -17,10 +18,19 @@ import scala.jdk.CollectionConverters._
   * Link targets are resolved by asking the file system whether each of their components is a
   * symbolic link, rather than by keeping track of the extracted entries, so that names are matched
   * the way the file system matches them (case-insensitive ones, Windows short names…)
+  *
+  * @param root0
+  *   where the archive is extracted, that must exist
   */
 private[cache] final class SymbolicLinkChecker(root0: Path) {
 
-  private val root = root0.toAbsolutePath.normalize
+  private val root = {
+    val absolute   = root0.toAbsolutePath
+    val normalized = absolute.normalize
+    // `a/link/..` isn't necessarily `a` if `a/link` is a symbolic link, except on Windows
+    if (normalized == absolute || Properties.isWin) normalized
+    else absolute.toRealPath()
+  }
 
   // Maximum number of symbolic links followed when resolving a target, like Linux' MAXSYMLINKS
   private def maxLinks = 40
@@ -103,8 +113,15 @@ private[cache] final class SymbolicLinkChecker(root0: Path) {
     * The link is checked from where it's actually created: `a/b/../c` isn't the same as `a/c` if
     * `a/b` is a symbolic link.
     */
-  def checkEntry(entryName: String, target: Path): Unit = {
-    val entry = root.relativize(locate(entryName))
+  def checkEntry(entryName: String, target: Path): Unit =
+    checkLocatedEntry(root.relativize(locate(entryName)), target)
+
+  /** Like `checkEntry`, for extractors that don't rely on `locate`
+    *
+    * @param entry
+    *   path of the link that's going to be created, relative to the extraction directory
+    */
+  def checkLocatedEntry(entry: Path, target: Path): Unit = {
     checkLink(entry, target)
     links += entry
   }

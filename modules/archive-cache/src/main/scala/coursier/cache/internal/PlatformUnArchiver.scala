@@ -19,6 +19,7 @@ import org.codehaus.plexus.archiver.tar.{
 import org.codehaus.plexus.archiver.zip.ZipUnArchiver
 import org.codehaus.plexus.components.io.filemappers.FileMapper
 import org.codehaus.plexus.components.io.resources.PlexusIoResource
+import org.codehaus.plexus.util.FileUtils
 
 import java.io.{BufferedInputStream, File, IOException, InputStream}
 import java.nio.file.{Files, Paths}
@@ -265,7 +266,15 @@ private[cache] object PlatformUnArchiver {
       if (symlinkDestination != null && symlinkDestination.nonEmpty) {
         val mappedEntryName = Option(fileMappers).getOrElse(Array.empty[FileMapper])
           .foldLeft(entryName)((name, mapper) => mapper.getMappedFileName(name))
-        checker.checkEntry(mappedEntryName, Paths.get(symlinkDestination))
+        // Where plexus-archiver creates the link. That's not SymbolicLinkChecker#locate:
+        // `a/link/../s` is `a/s` here if `a/link` is a dangling link.
+        val canonicalDir = dir.getCanonicalFile.toPath
+        val dest         = FileUtils.resolveFile(dir, mappedEntryName).getCanonicalFile.toPath
+        if (!dest.startsWith(canonicalDir))
+          throw new ArchiverException(
+            s"Entry is outside of the target directory ($mappedEntryName)"
+          )
+        checker.checkLocatedEntry(canonicalDir.relativize(dest), Paths.get(symlinkDestination))
       }
       super.extractFile(
         srcF,
