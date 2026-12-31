@@ -9,7 +9,7 @@ import scala.util.Properties
 
 import caseapp.core.RemainingArgs
 import caseapp.core.app.Command
-import scala.cli.config.{ConfigDb, ErrorMessages, Key, PasswordOption, Secret}
+import scala.cli.config.{ConfigDb, ErrorMessages, Key, Keys, PasswordOption, Secret}
 
 import coursier.paths.CoursierPaths
 
@@ -35,19 +35,40 @@ object Config extends Command[ConfigOptions] {
         "with a file in another directory."
     }
 
+  private def isSecret(entry: Key[?]): Boolean =
+    entry.isPasswordOption || (entry match {
+      case _: Key.RepositoryCredentialsEntry | _: Key.PublishCredentialsEntry => true
+      case _                                                                  => false
+    })
+
+  // see Key.MalformedValue
+  private val malformedValueRegex = "(?s)Malformed (values?) .* for the '([^']*)' entry(.*)".r
+
+  /** The message of an exception, without the values of `Key.MalformedValue` that can be secrets */
+  private def messageWithoutSecrets(e: Throwable): Option[String] =
+    Option(e.getMessage).map { message =>
+      (e, message) match {
+        case (_: Key.MalformedValue, malformedValueRegex(valueWord, name, reason))
+            if Keys.map.get(name).exists(isSecret) =>
+          s"Malformed $valueWord for the '$name' entry$reason"
+        case _ =>
+          message
+      }
+    }
+
   /** Converts an error of the scala-cli config library to a [[ConfigError]]
     *
     * @param configPath
     *   path of the config file, to add hints to the error message
     */
   def configError(e: Exception, configPath: Path): ConfigError = {
-    // the cause of format errors is a JSON parsing error, saying what's wrong in the file
-    // (its first line, the next ones being a hex dump of the file)
+    // the cause of format errors is either a malformed value, or a JSON parsing error, saying
+    // what's wrong in the file (its first line, the next ones being a hex dump of the file)
     val causeMessage = Option(e.getCause)
-      .flatMap(c => Option(c.getMessage))
+      .flatMap(messageWithoutSecrets(_))
       .flatMap(_.linesIterator.find(_.trim.nonEmpty))
       .map(_.stripSuffix(", buf:"))
-    val message = (Option(e.getMessage).toSeq ++ causeMessage.toSeq).mkString(": ")
+    val message = (messageWithoutSecrets(e).toSeq ++ causeMessage.toSeq).mkString(": ")
     val hints = e match {
       case _: Key.MalformedValue if message.contains(ErrorMessages.inlineCredentialsError) =>
         Seq(s"Config file: $configPath")
@@ -146,7 +167,7 @@ object Config extends Command[ConfigOptions] {
         sys.exit(1)
     }
 
-  private def run0(options: ConfigOptions, args: RemainingArgs): Unit = {
+  private[config] def run0(options: ConfigOptions, args: RemainingArgs): Unit = {
 
     val configPath = options.configFile
       .filter(_.trim.nonEmpty)
@@ -214,7 +235,10 @@ object Config extends Command[ConfigOptions] {
                 throw new ConfigError("--unset doesn't accept values, only a key")
               else {
                 val finalValues =
-                  if (options.passwordValue && entry.isPasswordOption)
+                  if (options.passwordValue && entry.isPasswordOption) {
+                    // setFromString would reject these too, but only once we got the passwords
+                    if (values.lengthCompare(1) > 0)
+                      throw new ConfigError(s"Expected a single value for ${entry.fullName}")
                     values.map { input =>
                       PasswordOption.parse(input) match {
                         case Left(err) =>
@@ -223,6 +247,7 @@ object Config extends Command[ConfigOptions] {
                           PasswordOption.Value(passwordOption.get()).asString.value
                       }
                     }
+                  }
                   else
                     values
 
